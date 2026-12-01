@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>To do</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--acc:#2f7d6d;--accs:#e8f3f0;--neg:#b4233f;--negs:#fbeaed}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+.wrap{max-width:640px;margin:0 auto;padding:16px 14px 60px}
+header{display:flex;align-items:center;gap:10px;margin:6px 2px 14px}
+h1{font-size:clamp(26px,7vw,34px);font-weight:300;letter-spacing:-.02em;margin:0;flex:1}
+.st{font-size:13px;color:var(--mut)}.st.ok{color:var(--acc)}.st.bad{color:var(--neg)}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;width:100%}
+button{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.neg{color:var(--neg);border-color:var(--negs);background:var(--negs)}
+button.ico{width:44px;padding:0;font-size:20px}
+.card{background:var(--card);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);padding:12px}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}.row>button{flex:0 0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.chips button{min-height:40px;border-radius:20px;background:var(--accs);border-color:var(--accs);color:var(--acc);font-weight:600;font-size:15px}
+h2{font-size:15px;font-weight:600;margin:22px 4px 8px;color:var(--mut)}h2.od{color:var(--neg)}
+.t{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);margin-bottom:8px}
+.tick{flex:0 0 44px;width:44px;height:44px;border-radius:50%;padding:0;border:2px solid var(--acc);background:#fff}
+.tm{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;min-height:44px}
+.tm b{display:block;font-weight:600;overflow-wrap:anywhere}.tm small{color:var(--mut);font-size:13px}.tm small.od{color:var(--neg)}
+.fl{font-size:14px;min-height:40px;color:var(--acc)}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+.ov{position:fixed;inset:0;background:rgba(17,24,39,.4);display:flex;align-items:flex-end;justify-content:center;z-index:5}.ov[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(20px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px;font-size:20px;font-weight:600}.mut{color:var(--mut);font-size:14px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.tabs{display:flex;gap:6px;margin:10px 0 12px;overflow-x:auto}.tabs button{flex:1;white-space:nowrap}.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}.li>div{flex:1;min-width:0}.li b{display:block;font-weight:600;overflow-wrap:anywhere}.li small{color:var(--mut)}
+.dow{display:flex;gap:6px;margin-top:8px}.dow button{flex:1;padding:0;min-height:44px}.dow button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>To do</h1><span id="st" class="st">Connecting</span><button class="ico" id="cog" aria-label="Settings">&#9881;</button></header>
+  <div class="card">
+    <input id="ti" placeholder="What needs doing?" autocomplete="off">
+    <div class="row"><input type="date" id="di"><button class="pri" id="ab">Add task</button></div>
+  </div>
+  <div class="chips" id="qk"></div>
+  <div id="list"></div>
+</div>
+<div class="ov" id="ov" hidden><div class="sheet" id="sh"></div></div>
+
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInAnonymously}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,onSnapshot,addDoc,updateDoc,deleteDoc,doc,setDoc,getDoc}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app=initializeApp({apiKey:"AIzaSyAwj2-a4C9m5MoAyleomsJoC08_v5CA8vY",authDomain:"household-todo-b2668.firebaseapp.com",projectId:"household-todo-b2668",storageBucket:"household-todo-b2668.firebasestorage.app",messagingSenderId:"203910979439",appId:"1:203910979439:web:7a9869a5910d1ff5a7929a"});
+const db=getFirestore(app),auth=getAuth(app),col=n=>collection(db,n);
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const today=()=>ymd(new Date());
+const dow=s=>pd(s).getDay();
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fmt=s=>{const t=today();if(s===t)return'Today';if(s===addD(t,1))return'Tomorrow';if(s===addD(t,-1))return'Yesterday';const d=pd(s);return DN[d.getDay()]+' '+d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'})};
+const ord=n=>n+(n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));
+
+let tasks=[],repeats=[],quick=[],fill=null,tab='done',pick=[];
+
+/* ---------- repeat maths ---------- */
+function nextDue(r,s){const t=today();let n;
+  if(r.kind==='days'||r.kind==='fortnight'){const k=r.kind==='fortnight'?14:Math.max(1,r.every|0);n=addD(s,k);while(n<=t)n=addD(n,k)}
+  else if(r.kind==='weekly'){n=addD(s,1);for(let i=0;i<800&&(n<=t||!r.days.includes(dow(n)));i++)n=addD(n,1)}
+  else{const dm=r.dom;let y=pd(s).getFullYear(),m=pd(s).getMonth();do{m++;n=ymd(new Date(y,m,Math.min(dm,new Date(y,m+1,0).getDate())))}while(n<=t)}
+  return n}
+const rdesc=r=>r.kind==='days'?'Every '+r.every+' days':r.kind==='fortnight'?'Every other week on '+DN[dow(r.start)]:r.kind==='weekly'?'Weekly on '+r.days.map(d=>DN[d]).join(', '):'Monthly on the '+ord(r.dom);
+
+/* ---------- actions ---------- */
+const addTask=(title,due,extra)=>addDoc(col('tasks'),Object.assign({title:title.trim(),due,sched:due,floats:0,done:false,createdAt:Date.now()},extra||{}));
+async function complete(id,who){const k=tasks.find(x=>x.id===id);if(!k)return;let nextId=null;
+  const rp=k.repeatId&&repeats.find(r=>r.id===k.repeatId);
+  if(rp&&!tasks.some(x=>x.repeatId===rp.id&&!x.done&&x.id!==id)){const n=nextDue(rp,k.sched||k.due);nextId=(await addTask(rp.title,n,{repeatId:rp.id})).id}
+  await updateDoc(doc(db,'tasks',id),{done:true,doneBy:who,doneAt:Date.now(),nextId})}
+async function untick(id){const k=tasks.find(x=>x.id===id);if(!k)return;
+  if(k.nextId){const n=tasks.find(x=>x.id===k.nextId);if(n&&!n.done)await deleteDoc(doc(db,'tasks',n.id))}
+  await updateDoc(doc(db,'tasks',id),{done:false,doneBy:null,doneAt:null,nextId:null})}
+async function floatTo(id,how){const k=tasks.find(x=>x.id===id);if(!k)return;const t=today();let due;
+  if(how==='w'){const d=dow(t);due=d===6?addD(t,1):addD(t,6-d)}
+  else{const base=k.due>t?k.due:t;due=addD(base,how)}
+  await updateDoc(doc(db,'tasks',id),{due,floats:(k.floats||0)+1});close()}
+
+/* ---------- list ---------- */
+function row(k){const t=today(),od=k.due<t;
+  const meta=[fmt(k.due)];if(k.repeatId)meta.push('repeats');if(k.floats)meta.push('floated '+k.floats+'x');
+  return`<div class="t"><button class="tick" data-a="tick" data-id="${k.id}" aria-label="Mark done"></button><button class="tm" data-a="edit" data-id="${k.id}"><b>${esc(k.title)}</b><small class="${od?'od':''}">${esc(meta.join(', '))}</small></button><button class="fl" data-a="float" data-id="${k.id}">Float</button></div>`}
+function renderList(){const t=today();
+  const o=tasks.filter(x=>!x.done).sort((a,b)=>a.due.localeCompare(b.due)||(a.createdAt||0)-(b.createdAt||0));
+  const g=[['Overdue',o.filter(x=>x.due<t),'od'],['Today',o.filter(x=>x.due===t)],['Upcoming',o.filter(x=>x.due>t)]];
+  $('#list').innerHTML=o.length?g.filter(x=>x[1].length).map(x=>`<h2 class="${x[2]||''}">${x[0]}</h2>`+x[1].map(row).join('')).join(''):'<div class="empty">Nothing to do. Add a task above.</div>'}
+function renderQuick(){$('#qk').innerHTML=quick.map(q=>`<button data-a="q" data-id="${q.id}">${esc(q.label)}</button>`).join('')}
+function refresh(){renderList();renderQuick();if(fill)fill()}
+
+/* ---------- sheets ---------- */
+const open=h=>{$('#sh').innerHTML=h;$('#ov').hidden=false};
+function close(){$('#ov').hidden=true;fill=null;pick=[]}
+function sComplete(id){const k=tasks.find(x=>x.id===id);open(`<h3>Who did it?</h3><p class="mut">${esc(k.title)}</p><div class="grid">${['Sonali','Hersh','Both','Other'].map(w=>`<button class="pri" data-a="who" data-id="${id}" data-w="${w}">${w}</button>`).join('')}</div><div class="row"><button data-a="close">Cancel</button></div>`)}
+function sFloat(id){open(`<h3>Float this task</h3><p class="mut">Pushes the due date back. Overdue tasks float from today.</p><div class="grid"><button data-a="fl" data-id="${id}" data-n="1">1 day</button><button data-a="fl" data-id="${id}" data-n="2">2 days</button><button data-a="fl" data-id="${id}" data-n="3">3 days</button><button data-a="fl" data-id="${id}" data-n="w">This weekend</button></div><label>Or a number of days</label><div class="row"><input type="number" id="fn" min="1" inputmode="numeric" placeholder="5"><button class="pri" data-a="flc" data-id="${id}">Float</button></div><div class="row"><button data-a="close">Cancel</button></div>`)}
+function sEdit(id){const k=tasks.find(x=>x.id===id);open(`<h3>Edit task</h3><label>Task</label><input id="et" value="${esc(k.title)}"><label>Due date</label><input type="date" id="ed" value="${k.due}"><div class="row"><button class="neg" data-a="deltask" data-id="${id}">Delete</button><button class="pri" data-a="saveedit" data-id="${id}">Save</button></div><div class="row"><button data-a="close">Cancel</button></div>`)}
+function sSettings(t){tab=t||tab;const T=[['done','Done'],['reg','Regular'],['quick','Quick add'],['data','Data']];
+  open(`<h3>Settings</h3><div class="tabs">${T.map(x=>`<button data-a="tab" data-t="${x[0]}" class="${x[0]===tab?'on':''}">${x[1]}</button>`).join('')}</div><div id="sb"></div><div class="row"><button data-a="close">Close</button></div>`);
+  const b=$('#sb');
+  if(tab==='done'){fill=()=>{const d=tasks.filter(x=>x.done).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));b.innerHTML=d.length?d.map(k=>`<div class="li"><div><b>${esc(k.title)}</b><small>${esc(fmt(ymd(new Date(k.doneAt||Date.now()))))} by ${esc(k.doneBy||'?')}</small></div><button data-a="untick" data-id="${k.id}">Undo</button></div>`).join(''):'<div class="empty">Nothing done yet.</div>'};fill()}
+  else if(tab==='reg'){const f=()=>b.innerHTML=`<div class="card"><label style="margin-top:0">New regular task</label><input id="rt" placeholder="e.g. Clear the house for robot hoover"><label>Repeats</label><select id="rk"><option value="days">Every X days</option><option value="weekly">Weekly on chosen days</option><option value="fortnight">Every other week</option><option value="monthly">Monthly on a date</option></select><div id="rx"></div><label>First due date</label><input type="date" id="rs" value="${today()}"><div class="row"><button class="pri" data-a="addrep">Add regular task</button></div></div><div id="rl"></div>`;
+    f();const rx=()=>{const k=$('#rk').value;$('#rx').innerHTML=k==='days'?'<label>Every how many days?</label><input type="number" id="rn" min="1" value="3" inputmode="numeric">':k==='weekly'?'<label>On which days?</label><div class="dow">'+[1,2,3,4,5,6,0].map(d=>`<button data-a="dw" data-d="${d}" class="${pick.includes(d)?'on':''}">${DN[d][0]}${d===6||d===0?DN[d][1]:''}</button>`).join('')+'</div>':k==='fortnight'?'<p class="mut">Repeats on the weekday of the first due date.</p>':'<p class="mut">Repeats on the day of the month of the first due date.</p>'};
+    pick=[];rx();$('#rk').onchange=rx;b.rx=rx;
+    fill=()=>{$('#rl').innerHTML=repeats.length?repeats.map(r=>`<div class="li"><div><b>${esc(r.title)}</b><small>${esc(rdesc(r))}</small></div><button class="neg" data-a="delrep" data-id="${r.id}">Delete</button></div>`).join(''):'<div class="empty">No regular tasks yet.</div>'};fill()}
+  else if(tab==='quick'){b.innerHTML=`<div class="card"><div class="row" style="margin-top:0"><input id="qn" placeholder="New button label"><button class="pri" data-a="addq">Add</button></div></div><div id="ql"></div>`;
+    fill=()=>{$('#ql').innerHTML=quick.length?quick.map(q=>`<div class="li"><div><b>${esc(q.label)}</b></div><button class="neg" data-a="delq" data-id="${q.id}">Delete</button></div>`).join(''):'<div class="empty">No buttons yet.</div>'};fill()}
+  else{fill=()=>{b.innerHTML=`<div class="card"><p class="mut">${tasks.length} tasks recorded (${tasks.filter(x=>x.done).length} done). The file includes who completed each task, when, and how often it was floated.</p><button class="pri" data-a="csv" style="width:100%">Download CSV</button></div>`};fill()}}
+
+function csv(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const h=['title','due','scheduled','status','completed_by','completed_at','floats','regular'];
+  const rows=tasks.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(k=>[k.title,k.due,k.sched||k.due,k.done?'done':'open',k.doneBy||'',k.doneAt?new Date(k.doneAt).toISOString():'',k.floats||0,k.repeatId?'yes':'no']);
+  const blob=new Blob([[h].concat(rows).map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='todo-'+today()+'.csv';a.click()}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  if(e.target.id==='ov'){close();return}
+  const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,id=el.dataset.id;
+  try{
+  if(a==='tick')sComplete(id);
+  else if(a==='who'){await complete(id,el.dataset.w);close()}
+  else if(a==='float')sFloat(id);
+  else if(a==='fl')await floatTo(id,el.dataset.n==='w'?'w':+el.dataset.n);
+  else if(a==='flc'){const n=parseInt($('#fn').value,10);if(n>0)await floatTo(id,n)}
+  else if(a==='edit')sEdit(id);
+  else if(a==='saveedit'){const t=$('#et').value.trim(),d=$('#ed').value;if(t&&d){await updateDoc(doc(db,'tasks',id),{title:t,due:d});close()}}
+  else if(a==='deltask'){if(confirm('Delete this task?')){await deleteDoc(doc(db,'tasks',id));close()}}
+  else if(a==='q')await addTask(quick.find(x=>x.id===id).label,today());
+  else if(a==='close')close();
+  else if(a==='tab')sSettings(el.dataset.t);
+  else if(a==='untick')await untick(id);
+  else if(a==='dw'){const d=+el.dataset.d;pick=pick.includes(d)?pick.filter(x=>x!==d):pick.concat(d);$('#sb').rx()}
+  else if(a==='addrep'){const title=$('#rt').value.trim(),kind=$('#rk').value,start=$('#rs').value;if(!title||!start)return;
+    const r={title,kind,start};
+    if(kind==='days'){r.every=Math.max(1,parseInt($('#rn').value,10)||1)}
+    else if(kind==='weekly'){if(!pick.length){alert('Choose at least one day.');return}r.days=pick.slice()}
+    else if(kind==='monthly'){r.dom=pd(start).getDate()}
+    let first=start;if(kind==='weekly')while(!r.days.includes(dow(first)))first=addD(first,1);
+    const ref=await addDoc(col('repeats'),r);await addTask(title,first,{repeatId:ref.id});sSettings('reg')}
+  else if(a==='delrep'){const r=repeats.find(x=>x.id===id);if(confirm('Delete "'+r.title+'" and its open task? Done history is kept.')){for(const k of tasks.filter(x=>x.repeatId===id&&!x.done))await deleteDoc(doc(db,'tasks',k.id));await deleteDoc(doc(db,'repeats',id))}}
+  else if(a==='addq'){const v=$('#qn').value.trim();if(v){await addDoc(col('quick'),{label:v,order:Date.now()});$('#qn').value=''}}
+  else if(a==='delq'){if(confirm('Remove this button?'))await deleteDoc(doc(db,'quick',id))}
+  else if(a==='csv')csv();
+  }catch(err){alert('Something went wrong: '+err.message)}});
+$('#cog').onclick=()=>sSettings('done');
+const submit=async()=>{const t=$('#ti').value.trim(),d=$('#di').value||today();if(!t)return;$('#ti').value='';try{await addTask(t,d)}catch(err){alert('Could not add: '+err.message)}};
+$('#ab').onclick=submit;$('#ti').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+$('#di').value=today();
+
+/* ---------- connect ---------- */
+const st=(t,c)=>{$('#st').textContent=t;$('#st').className='st '+c};
+const bad=e=>st('Not connected','bad');
+(async()=>{try{
+  await signInAnonymously(auth);st('Connected','ok');
+  onSnapshot(col('tasks'),s=>{tasks=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},bad);
+  onSnapshot(col('repeats'),s=>{repeats=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},bad);
+  onSnapshot(col('quick'),s=>{quick=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));refresh()},bad);
+  const m=doc(db,'meta','seed');
+  if(!(await getDoc(m)).exists()){['Clean bathroom','Hoover stairs','Hoover upstairs'].forEach((l,i)=>setDoc(doc(db,'quick','seed'+i),{label:l,order:i}));await setDoc(m,{done:true})}
+}catch(e){st('Not connected','bad');console.error(e)}})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){$('#di').value=$('#di').value||today();renderList()}});
+</script>
+</body>
+</html>
