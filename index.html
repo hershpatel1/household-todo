@@ -44,6 +44,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
   <header><h1>To do</h1><span id="st" class="st">Connecting</span><button class="ico" id="cog" aria-label="Settings">&#9881;</button></header>
   <div class="card">
     <input id="ti" placeholder="What needs doing?" autocomplete="off">
+    <select id="ai" style="margin-top:8px"><option value="">Assign to (optional)</option><option>Hersh</option><option>Sonali</option><option>Both</option><option>Other</option></select>
     <div class="row"><input type="date" id="di"><button class="pri" id="ab">Add task</button></div>
   </div>
   <div class="chips" id="qk"></div>
@@ -71,7 +72,7 @@ const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const fmt=s=>{const t=today();if(s===t)return'Today';if(s===addD(t,1))return'Tomorrow';if(s===addD(t,-1))return'Yesterday';const d=pd(s);return DN[d.getDay()]+' '+d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'})};
 const ord=n=>n+(n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));
 
-let tasks=[],repeats=[],quick=[],fill=null,tab='done',pick=[];
+let tasks=[],repeats=[],quick=[],fill=null,tab='done',pick=[],asg=null;
 
 /* ---------- repeat maths ---------- */
 function nextDue(r,s){const t=today();let n;
@@ -85,7 +86,7 @@ const rdesc=r=>r.kind==='days'?'Every '+r.every+' days':r.kind==='fortnight'?'Ev
 const addTask=(title,due,extra)=>addDoc(col('tasks'),Object.assign({title:title.trim(),due,sched:due,floats:0,done:false,createdAt:Date.now()},extra||{}));
 async function complete(id,who){const k=tasks.find(x=>x.id===id);if(!k)return;let nextId=null;
   const rp=k.repeatId&&repeats.find(r=>r.id===k.repeatId);
-  if(rp&&!tasks.some(x=>x.repeatId===rp.id&&!x.done&&x.id!==id)){const n=nextDue(rp,k.sched||k.due);nextId=(await addTask(rp.title,n,{repeatId:rp.id})).id}
+  if(rp&&!tasks.some(x=>x.repeatId===rp.id&&!x.done&&x.id!==id)){const n=nextDue(rp,k.sched||k.due);nextId=(await addTask(rp.title,n,{repeatId:rp.id,assignee:k.assignee||null})).id}
   await updateDoc(doc(db,'tasks',id),{done:true,doneBy:who,doneAt:Date.now(),nextId})}
 async function untick(id){const k=tasks.find(x=>x.id===id);if(!k)return;
   if(k.nextId){const n=tasks.find(x=>x.id===k.nextId);if(n&&!n.done)await deleteDoc(doc(db,'tasks',n.id))}
@@ -97,7 +98,7 @@ async function floatTo(id,how){const k=tasks.find(x=>x.id===id);if(!k)return;con
 
 /* ---------- list ---------- */
 function row(k){const t=today(),od=k.due<t;
-  const meta=[fmt(k.due)];if(k.repeatId)meta.push('repeats');if(k.floats)meta.push('floated '+k.floats+'x');
+  const meta=[fmt(k.due)];if(k.assignee)meta.push('for '+k.assignee);if(k.repeatId)meta.push('repeats');if(k.floats)meta.push('floated '+k.floats+'x');
   return`<div class="t"><button class="tick" data-a="tick" data-id="${k.id}" aria-label="Mark done"></button><button class="tm" data-a="edit" data-id="${k.id}"><b>${esc(k.title)}</b><small class="${od?'od':''}">${esc(meta.join(', '))}</small></button><button class="fl" data-a="float" data-id="${k.id}">Float</button></div>`}
 function renderList(){const t=today();
   const o=tasks.filter(x=>!x.done).sort((a,b)=>a.due.localeCompare(b.due)||(a.createdAt||0)-(b.createdAt||0));
@@ -111,7 +112,7 @@ const open=h=>{$('#sh').innerHTML=h;$('#ov').hidden=false};
 function close(){$('#ov').hidden=true;fill=null;pick=[]}
 function sComplete(id){const k=tasks.find(x=>x.id===id);open(`<h3>Who did it?</h3><p class="mut">${esc(k.title)}</p><div class="grid">${['Sonali','Hersh','Both','Other'].map(w=>`<button class="pri" data-a="who" data-id="${id}" data-w="${w}">${w}</button>`).join('')}</div><div class="row"><button data-a="close">Cancel</button></div>`)}
 function sFloat(id){open(`<h3>Float this task</h3><p class="mut">Pushes the due date back. Overdue tasks float from today.</p><div class="grid"><button data-a="fl" data-id="${id}" data-n="1">1 day</button><button data-a="fl" data-id="${id}" data-n="2">2 days</button><button data-a="fl" data-id="${id}" data-n="3">3 days</button><button data-a="fl" data-id="${id}" data-n="w">This weekend</button></div><label>Or a number of days</label><div class="row"><input type="number" id="fn" min="1" inputmode="numeric" placeholder="5"><button class="pri" data-a="flc" data-id="${id}">Float</button></div><div class="row"><button data-a="close">Cancel</button></div>`)}
-function sEdit(id){const k=tasks.find(x=>x.id===id);open(`<h3>Edit task</h3><label>Task</label><input id="et" value="${esc(k.title)}"><label>Due date</label><input type="date" id="ed" value="${k.due}"><div class="row"><button class="neg" data-a="deltask" data-id="${id}">Delete</button><button class="pri" data-a="saveedit" data-id="${id}">Save</button></div><div class="row"><button data-a="close">Cancel</button></div>`)}
+function sEdit(id){const k=tasks.find(x=>x.id===id);asg=k.assignee||null;open(`<h3>Edit task</h3><label>Task</label><input id="et" value="${esc(k.title)}"><label>Due date</label><input type="date" id="ed" value="${k.due}"><label>Assigned to</label><div class="grid">${['Hersh','Sonali','Both','Other'].map(w=>`<button data-a="asg" data-w="${w}" class="${asg===w?'pri':''}">${w}</button>`).join('')}<button data-a="asg" data-w="" class="${asg?'':'pri'}">Nobody</button></div><div class="row"><button class="neg" data-a="deltask" data-id="${id}">Delete</button><button class="pri" data-a="saveedit" data-id="${id}">Save</button></div><div class="row"><button data-a="close">Cancel</button></div>`)}
 function sSettings(t){tab=t||tab;const T=[['done','Done'],['reg','Regular'],['quick','Quick add'],['data','Data']];
   open(`<h3>Settings</h3><div class="tabs">${T.map(x=>`<button data-a="tab" data-t="${x[0]}" class="${x[0]===tab?'on':''}">${x[1]}</button>`).join('')}</div><div id="sb"></div><div class="row"><button data-a="close">Close</button></div>`);
   const b=$('#sb');
@@ -125,8 +126,8 @@ function sSettings(t){tab=t||tab;const T=[['done','Done'],['reg','Regular'],['qu
   else{fill=()=>{b.innerHTML=`<div class="card"><p class="mut">${tasks.length} tasks recorded (${tasks.filter(x=>x.done).length} done). The file includes who completed each task, when, and how often it was floated.</p><button class="pri" data-a="csv" style="width:100%">Download CSV</button></div>`};fill()}}
 
 function csv(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const h=['title','due','scheduled','status','completed_by','completed_at','floats','regular'];
-  const rows=tasks.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(k=>[k.title,k.due,k.sched||k.due,k.done?'done':'open',k.doneBy||'',k.doneAt?new Date(k.doneAt).toISOString():'',k.floats||0,k.repeatId?'yes':'no']);
+  const h=['title','due','scheduled','status','completed_by','completed_at','floats','regular','assigned_to'];
+  const rows=tasks.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(k=>[k.title,k.due,k.sched||k.due,k.done?'done':'open',k.doneBy||'',k.doneAt?new Date(k.doneAt).toISOString():'',k.floats||0,k.repeatId?'yes':'no',k.assignee||'']);
   const blob=new Blob([[h].concat(rows).map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='todo-'+today()+'.csv';a.click()}
 
@@ -141,7 +142,8 @@ document.addEventListener('click',async e=>{
   else if(a==='fl')await floatTo(id,el.dataset.n==='w'?'w':+el.dataset.n);
   else if(a==='flc'){const n=parseInt($('#fn').value,10);if(n>0)await floatTo(id,n)}
   else if(a==='edit')sEdit(id);
-  else if(a==='saveedit'){const t=$('#et').value.trim(),d=$('#ed').value;if(t&&d){await updateDoc(doc(db,'tasks',id),{title:t,due:d});close()}}
+  else if(a==='saveedit'){const t=$('#et').value.trim(),d=$('#ed').value;if(t&&d){await updateDoc(doc(db,'tasks',id),{title:t,due:d,assignee:asg});close()}}
+  else if(a==='asg'){asg=el.dataset.w||null;el.parentNode.querySelectorAll('button').forEach(b=>b.className='');el.className='pri'}
   else if(a==='deltask'){if(confirm('Delete this task?')){await deleteDoc(doc(db,'tasks',id));close()}}
   else if(a==='q')await addTask(quick.find(x=>x.id===id).label,today());
   else if(a==='close')close();
@@ -161,7 +163,7 @@ document.addEventListener('click',async e=>{
   else if(a==='csv')csv();
   }catch(err){alert('Something went wrong: '+err.message)}});
 $('#cog').onclick=()=>sSettings('done');
-const submit=async()=>{const t=$('#ti').value.trim(),d=$('#di').value||today();if(!t)return;$('#ti').value='';try{await addTask(t,d)}catch(err){alert('Could not add: '+err.message)}};
+const submit=async()=>{const t=$('#ti').value.trim(),d=$('#di').value||today(),a=$('#ai').value||null;if(!t)return;$('#ti').value='';$('#ai').value='';try{await addTask(t,d,{assignee:a})}catch(err){alert('Could not add: '+err.message)}};
 $('#ab').onclick=submit;$('#ti').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
 $('#di').value=today();
 
