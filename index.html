@@ -93,7 +93,7 @@ async function untick(id){const k=tasks.find(x=>x.id===id);if(!k)return;
   await updateDoc(doc(db,'tasks',id),{done:false,doneBy:null,doneAt:null,nextId:null})}
 async function floatTo(id,how){const k=tasks.find(x=>x.id===id);if(!k)return;const t=today();let due;
   if(how==='w'){const d=dow(t);due=d===6?addD(t,1):addD(t,6-d)}
-  else{const base=k.due>t?k.due:t;due=addD(base,how)}
+  else{due=addD(k.due,how)}
   await updateDoc(doc(db,'tasks',id),{due,floats:(k.floats||0)+1});close()}
 
 /* ---------- list ---------- */
@@ -111,7 +111,7 @@ function refresh(){renderList();renderQuick();if(fill)fill()}
 const open=h=>{$('#sh').innerHTML=h;$('#ov').hidden=false};
 function close(){$('#ov').hidden=true;fill=null;pick=[]}
 function sComplete(id){const k=tasks.find(x=>x.id===id);open(`<h3>Who did it?</h3><p class="mut">${esc(k.title)}</p><div class="grid">${['Sonali','Hersh','Both','Other'].map(w=>`<button class="pri" data-a="who" data-id="${id}" data-w="${w}">${w}</button>`).join('')}</div><div class="row"><button data-a="close">Cancel</button></div>`)}
-function sFloat(id){open(`<h3>Float this task</h3><p class="mut">Pushes the due date back. Overdue tasks float from today.</p><div class="grid"><button data-a="fl" data-id="${id}" data-n="1">1 day</button><button data-a="fl" data-id="${id}" data-n="2">2 days</button><button data-a="fl" data-id="${id}" data-n="3">3 days</button><button data-a="fl" data-id="${id}" data-n="w">This weekend</button></div><label>Or a number of days</label><div class="row"><input type="number" id="fn" min="1" inputmode="numeric" placeholder="5"><button class="pri" data-a="flc" data-id="${id}">Float</button></div><div class="row"><button data-a="close">Cancel</button></div>`)}
+function sFloat(id){open(`<h3>Float this task</h3><p class="mut">Pushes the due date back from its current due date.</p><div class="grid"><button data-a="fl" data-id="${id}" data-n="1">1 day</button><button data-a="fl" data-id="${id}" data-n="2">2 days</button><button data-a="fl" data-id="${id}" data-n="3">3 days</button><button data-a="fl" data-id="${id}" data-n="w">This weekend</button></div><label>Or a number of days</label><div class="row"><input type="number" id="fn" min="1" inputmode="numeric" placeholder="5"><button class="pri" data-a="flc" data-id="${id}">Float</button></div><div class="row"><button data-a="close">Cancel</button></div>`)}
 function sEdit(id){const k=tasks.find(x=>x.id===id);asg=k.assignee||null;open(`<h3>Edit task</h3><label>Task</label><input id="et" value="${esc(k.title)}"><label>Due date</label><input type="date" id="ed" value="${k.due}"><label>Assigned to</label><div class="grid">${['Hersh','Sonali','Both','Other'].map(w=>`<button data-a="asg" data-w="${w}" class="${asg===w?'pri':''}">${w}</button>`).join('')}<button data-a="asg" data-w="" class="${asg?'':'pri'}">Nobody</button></div><div class="row"><button class="neg" data-a="deltask" data-id="${id}">Delete</button><button class="pri" data-a="saveedit" data-id="${id}">Save</button></div><div class="row"><button data-a="close">Cancel</button></div>`)}
 function sSettings(t){tab=t||tab;const T=[['done','Done'],['reg','Regular'],['quick','Quick add'],['data','Data']];
   open(`<h3>Settings</h3><div class="tabs">${T.map(x=>`<button data-a="tab" data-t="${x[0]}" class="${x[0]===tab?'on':''}">${x[1]}</button>`).join('')}</div><div id="sb"></div><div class="row"><button data-a="close">Close</button></div>`);
