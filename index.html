@@ -102,7 +102,9 @@ function row(k){const t=today(),od=k.due<t;
   return`<div class="t"><button class="tick" data-a="tick" data-id="${k.id}" aria-label="Mark done"></button><button class="tm" data-a="edit" data-id="${k.id}"><b>${esc(k.title)}</b><small class="${od?'od':''}">${esc(meta.join(', '))}</small></button><button class="fl" data-a="float" data-id="${k.id}">Float</button></div>`}
 function renderList(){const t=today();
   const o=tasks.filter(x=>!x.done).sort((a,b)=>a.due.localeCompare(b.due)||(a.createdAt||0)-(b.createdAt||0));
-  const g=[['Overdue',o.filter(x=>x.due<t),'od'],['Today',o.filter(x=>x.due===t)],['Upcoming',o.filter(x=>x.due>t)]];
+  const tm=addD(t,1),fl=s=>{const d=pd(s);return d.toLocaleString('en-GB',{weekday:'long'})+', '+ord(d.getDate())+' '+d.toLocaleString('en-GB',{month:'long'})+' '+String(d.getFullYear()).slice(2)};
+  const g=[['Overdue',o.filter(x=>x.due<t),'od'],['Today',o.filter(x=>x.due===t)],['Tomorrow',o.filter(x=>x.due===tm)]];
+  [...new Set(o.filter(x=>x.due>tm).map(x=>x.due))].forEach(d=>g.push([fl(d),o.filter(x=>x.due===d)]));
   $('#list').innerHTML=o.length?g.filter(x=>x[1].length).map(x=>`<h2 class="${x[2]||''}">${x[0]}</h2>`+x[1].map(row).join('')).join(''):'<div class="empty">Nothing to do. Add a task above.</div>'}
 function renderQuick(){$('#qk').innerHTML=quick.map(q=>`<button data-a="q" data-id="${q.id}">${esc(q.label)}</button>`).join('')}
 function refresh(){renderList();renderQuick();if(fill)fill()}
